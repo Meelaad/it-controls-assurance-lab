@@ -82,6 +82,7 @@ def summary(wb):
 
 def main():
     wb = Workbook()
+    wb.properties.creator = "Milad Jafarieh"
     summary(wb)
     for name, path, widths in SHEETS:
         add_sheet(wb, name, path, widths)

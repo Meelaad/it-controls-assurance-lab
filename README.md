@@ -38,7 +38,7 @@ python collect_evidence.py --out evidence/retest --settings-only
 python build_workpaper.py
 ```
 
-Without --apply both scripts only print what they would change, and running them a second time changes nothing.
+Both scripts are dry runs until you pass --apply, and they check what's already in place before making a change.
 
 Tests (no tenant needed):
 
@@ -76,7 +76,7 @@ $ python entra_evidence.py --out evidence/retest
 - F-06 Low: only cve-triage runs CI security checks and Dependabot security updates were off on all four repos.
 - F-07 Low: there's no record that the Splunk alerts are reviewed.
 
-What was fixed is in retest.csv. F-01 and F-02 are closed: rpatel and tempadmin are disabled, jwalsh has no standing role and gets Helpdesk Administrator as an eligible role in PIM (4 hours max, MFA, a reason and a ticket to activate), and three Conditional Access policies require MFA and block legacy sign-in. F-03 is fixed with a quarterly Entra access review where the reviewer is the Access Governance Lead, not the person's own manager. Its first run denied both leavers. F-04 and F-06 are partly fixed. Turning on Dependabot also added GitHub's Dependency Graph workflow to cve-triage, the only repo with a requirements.txt, which is why its workflow count went from 1 to 2.
+What was fixed is in retest.csv. F-01 and F-02 are closed: rpatel and tempadmin are disabled, jwalsh has no standing role and gets Helpdesk Administrator as an eligible role in PIM (4 hours max, MFA, a reason and a ticket to activate), and three Conditional Access policies require MFA and block legacy sign-in. F-03 is fixed with a quarterly Entra access review where the reviewer is the Access Governance Lead, not the person's own manager. Its first run denied both leavers, and their group memberships came off when it closed on Nov 20. F-04 and F-06 are partly fixed. Turning on Dependabot also added GitHub's Dependency Graph workflow to cve-triage, the only repo with a requirements.txt, which is why its workflow count went from 1 to 2.
 
 tempadmin before the fix, a Global Administrator with no MFA method:
 
@@ -104,7 +104,8 @@ My repos have one maintainer, so C-07 was always going to fail. I recorded what'
 The work paper is built from the CSVs so the spreadsheet can't drift from the evidence.
 
 ## Rough edges
-- last_sign_in shows "never" for every account in the retest, including labadmin. Sign-in activity takes a while to show up after a P2 trial starts, so it needs another pull before it can be used as evidence. The MFA registration report was still empty for the same reason.
+- The MFA registration report (userRegistrationDetails) still came back empty three days into the P2 trial, so mfa_registered is n/a in the retest too. CA01 and CA02 enforce MFA, but the evidence doesn't show who has a method registered. Reading each user's authentication methods would, but the CLI's token isn't allowed to.
+- The staff accounts have never signed in, so last_sign_in is "never" for all of them and an inactivity check would flag everyone. It only becomes useful in a tenant with real sign-ins.
 - graph.py calls the CLI's bundled python on Windows because az.cmd breaks URLs with & in them. A change to how the CLI is installed would break this.
-- Access review results only apply when the review closes, so the leavers' group memberships come off a few days after the decisions.
+- Access review decisions only apply when the review closes, so rpatel and eclarke stayed in their groups for three days after they were denied. Removing a leaver's groups at the same time as disabling the account would close that gap.
 - Nothing checks the ServiceNow records against the CSVs, so an edit to findings.csv has to be copied to ServiceNow by hand.
