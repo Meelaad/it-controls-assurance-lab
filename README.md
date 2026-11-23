@@ -8,7 +8,7 @@ The testing is in [reports/workpaper.xlsx](reports/workpaper.xlsx) and the write
 The evidence comes from systems I actually run:
 - Northwind's Entra ID tenant. setup_tenant.py creates the staff, department groups and directory roles, seeded with common control gaps: a leaver who is still enabled, an IT support analyst who kept User Administrator after a migration, and a global admin set up "for later" that never registered MFA.
 - My other repos (cve-triage, access-governance-lab, splunk-detections, traffic-analysis) for change review, secret scanning and CI security checks.
-- The VULN project in Jira from cve-triage for the P1 remediation SLA.
+- The VULN project in Jira from cve-triage for the P1 remediation SLA. [cve-triage](https://github.com/Meelaad/cve-triage) now also has the operating side of C-05 and C-06: a Greenbone lab, a check of the inventory against nmap sweeps and scan reports, and weekly SLA metrics.
 - The Salesforce SoD lab from access-governance-lab.
 
 control_matrix.csv has the 10 controls with the risk, owner, frequency, evidence and framework mapping. test_results.csv has the walkthrough, design test and operating test for each control, findings.csv has the 7 findings and retest.csv tracks the fixes.
