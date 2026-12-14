@@ -1,3 +1,5 @@
 * text=auto
 *.xlsx binary
 *.pdf binary
+*.vsdx binary
+*.png binary

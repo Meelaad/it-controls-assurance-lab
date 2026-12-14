@@ -92,6 +92,10 @@ The control tests and issues in ServiceNow:
 ![control tests in servicenow](screenshots/servicenow-control-tests.jpg)
 ![issues in servicenow](screenshots/servicenow-issues.jpg)
 
+C-05 as a swimlane in Visio ([diagrams/c05-remediation.vsdx](diagrams/c05-remediation.vsdx)). This is how the control is meant to run. The Q4 test only pulled the 11 P1 tickets and compared their created, due and resolved dates, which is where F-04 came from: two were past the 7 day SLA, three had no due date, and nothing reported overdue tickets. The rescan, the weekly report and the exception path are the parts cve-triage does. A rejected exception goes back to the fix, and an approved one keeps the ticket open with an exception label and out of the SLA numbers until it expires.
+
+![C-05 remediation swimlane](diagrams/c05-remediation.png)
+
 ## Design notes
 The tenant started on Entra ID Free, which is what the testing ran on. PIM, Conditional Access and Access Reviews need P1/P2, so I turned on the Entra ID P2 trial for the fixes. That's why the before evidence has no MFA or sign-in columns and the retest evidence does.
 
