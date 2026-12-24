@@ -1,4 +1,5 @@
 import argparse
+import os
 
 import graph
 
@@ -15,7 +16,6 @@ ADMIN_ROLES = [
 ]
 
 # Replaces security defaults (they have to be off before CA policies can be turned on).
-# labadmin isn't excluded, it already has MFA
 POLICIES = [
     {
         "displayName": "CA01 Require MFA for admin roles",
@@ -45,16 +45,39 @@ POLICIES = [
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--apply", action="store_true", help="create the policies, otherwise just print them")
+    p.add_argument("--break-glass", default=os.environ.get("BREAK_GLASS_UPN"),
+                   help="UPN to leave out of the MFA policies, defaults to BREAK_GLASS_UPN")
     args = p.parse_args()
 
-    existing = {x["displayName"] for x in graph.get_all("/identity/conditionalAccess/policies")}
+    exclude = []
+    if args.break_glass:
+        account = graph.get(f"/users/{args.break_glass}?$select=id")
+        if not account:
+            raise SystemExit(f"break-glass account {args.break_glass} not found")
+        exclude = [account["id"]]
+    else:
+        print("no break-glass account given, nothing is excluded from the MFA policies")
+
+    existing = {x["displayName"]: x for x in graph.get_all("/identity/conditionalAccess/policies")}
     for policy in POLICIES:
-        if policy["displayName"] in existing:
-            print(policy["displayName"], "already exists")
+        mfa = "mfa" in policy["grantControls"]["builtInControls"]
+        if policy["displayName"] not in existing:
+            if mfa and exclude:
+                policy["conditions"]["users"]["excludeUsers"] = exclude
+            print("create", policy["displayName"])
+            if args.apply:
+                graph.post("/identity/conditionalAccess/policies", {**policy, "state": "enabled"})
             continue
-        print("create", policy["displayName"])
+        current = existing[policy["displayName"]]
+        users = current["conditions"]["users"]
+        missing = [i for i in exclude if mfa and i not in (users.get("excludeUsers") or [])]
+        if not missing:
+            print(policy["displayName"], "already in place")
+            continue
+        print(f"exclude the break-glass account from {policy['displayName']}")
         if args.apply:
-            graph.post("/identity/conditionalAccess/policies", {**policy, "state": "enabled"})
+            graph.patch(f"/identity/conditionalAccess/policies/{current['id']}",
+                        {"conditions": {"users": {**users, "excludeUsers": (users.get("excludeUsers") or []) + missing}}})
 
 
 if __name__ == "__main__":
