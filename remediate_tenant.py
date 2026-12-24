@@ -35,6 +35,15 @@ def main():
         print("disable rpatel (left 2026-09-30, HR-1057)")
         if args.apply:
             graph.patch(f"/users/{rpatel['id']}", {"accountEnabled": False})
+    groups = graph.get_all(f"/users/{rpatel['id']}/memberOf/microsoft.graph.group?$select=id,displayName")
+    for g in groups:
+        print(f"remove rpatel from {g['displayName']}")
+        if args.apply:
+            graph.call("delete", f"/groups/{g['id']}/members/{rpatel['id']}/$ref")
+    if rpatel["accountEnabled"] or groups:
+        print("revoke rpatel's sign-in sessions")
+        if args.apply:
+            graph.post(f"/users/{rpatel['id']}/revokeSignInSessions", {})
 
     # F-02: disabled, not deleted, so the audit logs still resolve to it
     temp = user("tempadmin")
