@@ -20,7 +20,7 @@ def az_cmd():
     return [az]
 
 
-def call(method, path, body=None):
+def call(method, path, body=None, optional=False):
     cmd = az_cmd() + ["rest", "--method", method, "--url", GRAPH + path]
     body_file = None
     if body is not None:
@@ -39,12 +39,15 @@ def call(method, path, body=None):
         # signInActivity and the MFA report need P1/P2
         if "NonPremiumTenant" in out.stderr:
             return None
+        # default az login tokens lack scopes like RoleEligibilitySchedule.Read.Directory
+        if optional and "PermissionScopeNotGranted" in out.stderr:
+            return None
         raise SystemExit(f"az rest {method} {path} failed: {out.stderr.strip()[:300]}")
     return json.loads(out.stdout) if out.stdout.strip() else {}
 
 
-def get(path):
-    return call("get", path)
+def get(path, optional=False):
+    return call("get", path, optional=optional)
 
 
 def post(path, body):

@@ -14,6 +14,10 @@ def write_csv(path, rows, fields):
         w.writerows(rows)
 
 
+def alias(user):
+    return user["userPrincipalName"].split("@")[0]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out", default="evidence")
@@ -28,7 +32,7 @@ def main():
         for u in graph.get_all("/users?$select=id,signInActivity"):
             last_sign_in[u["id"]] = ((u.get("signInActivity") or {}).get("lastSignInDateTime") or "never")[:10]
     mfa = {}
-    if graph.get("/reports/authenticationMethods/userRegistrationDetails?$top=1") is not None:
+    if graph.get("/reports/authenticationMethods/userRegistrationDetails?$top=1", optional=True) is not None:
         for r in graph.get_all("/reports/authenticationMethods/userRegistrationDetails"):
             mfa[r["id"]] = "yes" if r["isMfaRegistered"] else "no"
 
@@ -40,14 +44,28 @@ def main():
 
     role_names = {r["id"]: r["displayName"] for r in graph.get_all("/roleManagement/directory/roleDefinitions?$select=id,displayName")}
     roles_of = {u["id"]: [] for u in users}
+    eligible_of = {u["id"]: [] for u in users}
     role_rows = []
-    for a in graph.get_all("/roleManagement/directory/roleAssignments"):
-        user = by_id.get(a["principalId"])
-        if not user:
-            continue  # service principals hold roles too, skip them
-        name = role_names.get(a["roleDefinitionId"], a["roleDefinitionId"])
-        roles_of[user["id"]].append(name)
-        role_rows.append({"user": user["userPrincipalName"].split("@")[0], "role": name, "scope": a["directoryScopeId"]})
+    sources = [("active", "/roleManagement/directory/roleAssignments?$expand=principal")]
+    pim_ok = graph.get("/roleManagement/directory/roleEligibilitySchedules?$top=1", optional=True) is not None
+    if not pim_ok:
+        print("skipping PIM eligible roles, the az token has no RoleEligibilitySchedule.Read.Directory scope")
+    else:
+        sources.append(("eligible", "/roleManagement/directory/roleEligibilitySchedules?$expand=principal"))
+    for kind, path in sources:
+        for a in graph.get_all(path):
+            name = role_names.get(a["roleDefinitionId"], a["roleDefinitionId"])
+            principal = a.get("principal") or {}
+            user = by_id.get(a["principalId"])
+            if user:
+                (roles_of if kind == "active" else eligible_of)[user["id"]].append(name)
+            role_rows.append({
+                "principal": alias(user) if user else principal.get("displayName", a["principalId"]),
+                "type": principal.get("@odata.type", "").split(".")[-1],
+                "role": name,
+                "assignment": kind,
+                "scope": a["directoryScopeId"],
+            })
 
     user_rows = []
     for u in sorted(users, key=lambda u: u["userPrincipalName"]):
@@ -61,11 +79,13 @@ def main():
             "last_sign_in": last_sign_in.get(u["id"], "n/a"),
             "groups": "|".join(sorted(groups_of[u["id"]])),
             "roles": "|".join(sorted(roles_of[u["id"]])),
+            "eligible_roles": "|".join(sorted(eligible_of[u["id"]])) if pim_ok else "n/a",
         })
 
     write_csv(os.path.join(args.out, "entra_users.csv"), user_rows, list(user_rows[0]))
     write_csv(os.path.join(args.out, "entra_roles.csv"),
-              sorted(role_rows, key=lambda r: (r["role"], r["user"])), ["user", "role", "scope"])
+              sorted(role_rows, key=lambda r: (r["role"], r["assignment"], r["principal"])),
+              ["principal", "type", "role", "assignment", "scope"])
     print(f"{len(user_rows)} users, {len(role_rows)} role assignments")
 
 

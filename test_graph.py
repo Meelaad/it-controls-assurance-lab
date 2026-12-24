@@ -25,6 +25,15 @@ class CallTests(unittest.TestCase):
         with mock.patch("subprocess.run", return_value=result(1, err=err)):
             self.assertIsNone(graph.get("/reports/authenticationMethods/userRegistrationDetails"))
 
+    def test_missing_scope_stops_unless_optional(self):
+        err = 'ERROR: Forbidden({"error":{"message":"{\\"errorCode\\":\\"PermissionScopeNotGranted\\"}"}})'
+        with mock.patch("subprocess.run", return_value=result(1, err=err)):
+            self.assertIsNone(graph.get("/roleManagement/directory/roleEligibilitySchedules", optional=True))
+            with self.assertRaises(SystemExit):
+                graph.get("/policies/authorizationPolicy")
+            with self.assertRaises(SystemExit):
+                graph.post("/roleManagement/directory/roleEligibilityScheduleRequests", {})
+
     def test_other_errors_stop(self):
         with mock.patch("subprocess.run", return_value=result(1, err="ERROR: Forbidden(scope missing)")):
             with self.assertRaises(SystemExit):
