@@ -3,6 +3,7 @@ import subprocess
 import unittest
 from unittest import mock
 
+import entra_evidence
 import graph
 
 
@@ -83,6 +84,16 @@ class AzCmdTests(unittest.TestCase):
         with mock.patch("shutil.which", return_value=None):
             with self.assertRaises(SystemExit):
                 graph.az_cmd()
+
+
+
+class CaRowTests(unittest.TestCase):
+    def test_ids_become_names(self):
+        policy = {"displayName": "CA02", "state": "enabled",
+                  "conditions": {"users": {"includeUsers": ["All"], "excludeUsers": ["u1"]}, "clientAppTypes": ["all"]},
+                  "grantControls": {"operator": "OR", "builtInControls": ["mfa"]}}
+        row = entra_evidence.ca_row(policy, {"u1": "breakglass"})
+        self.assertEqual((row["include"], row["exclude"], row["grant"]), ("All", "breakglass", "mfa"))
 
 
 if __name__ == "__main__":

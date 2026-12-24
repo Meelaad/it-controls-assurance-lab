@@ -18,6 +18,22 @@ def alias(user):
     return user["userPrincipalName"].split("@")[0]
 
 
+def ca_row(policy, names):
+    users = policy["conditions"].get("users") or {}
+
+    def named(*keys):
+        return "|".join(names.get(i, i) for k in keys for i in users.get(k) or [])
+
+    return {
+        "policy": policy["displayName"],
+        "state": policy["state"],
+        "include": named("includeUsers", "includeRoles", "includeGroups"),
+        "exclude": named("excludeUsers", "excludeRoles", "excludeGroups"),
+        "client_apps": "|".join(policy["conditions"].get("clientAppTypes") or []),
+        "grant": "|".join((policy.get("grantControls") or {}).get("builtInControls") or []),
+    }
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out", default="evidence")
@@ -37,7 +53,9 @@ def main():
             mfa[r["id"]] = "yes" if r["isMfaRegistered"] else "no"
 
     groups_of = {u["id"]: [] for u in users}
+    group_names = {}
     for g in graph.get_all("/groups?$select=id,displayName"):
+        group_names[g["id"]] = g["displayName"]
         for m in graph.get_all(f"/groups/{g['id']}/members?$select=id"):
             if m["id"] in groups_of:
                 groups_of[m["id"]].append(g["displayName"])
@@ -82,11 +100,45 @@ def main():
             "eligible_roles": "|".join(sorted(eligible_of[u["id"]])) if pim_ok else "n/a",
         })
 
+    names = {u["id"]: alias(u) for u in users} | role_names | group_names
+    ca = [ca_row(p, names) for p in graph.get_all("/identity/conditionalAccess/policies")]
+
+    # delegated grants only, application permissions are appRoleAssignments
+    apps, consents = {}, []
+
+    def sp_of(sp_id):
+        if sp_id not in apps:
+            apps[sp_id] = graph.get(f"/servicePrincipals/{sp_id}?$select=displayName,publisherName") or {"displayName": sp_id}
+        return apps[sp_id]
+
+    for g in graph.get_all("/oauth2PermissionGrants"):
+        app = sp_of(g["clientId"])
+        user = by_id.get(g.get("principalId") or "")
+        consents.append({
+            "app": app["displayName"],
+            "publisher": app.get("publisherName") or "",
+            "resource": sp_of(g["resourceId"])["displayName"],
+            "consent": "admin, all users" if g["consentType"] == "AllPrincipals" else "user",
+            "user": alias(user) if user else "",
+            "scopes": " ".join(sorted((g.get("scope") or "").split())),
+        })
+    policy = graph.get("/policies/authorizationPolicy") or {}
+    defaults = policy.get("defaultUserRolePermissions") or {}
+    consent_settings = [
+        {"setting": "user consent policies", "value": "|".join(defaults.get("permissionGrantPoliciesAssigned") or []) or "none"},
+        {"setting": "users can register apps", "value": "yes" if defaults.get("allowedToCreateApps") else "no"},
+    ]
+
     write_csv(os.path.join(args.out, "entra_users.csv"), user_rows, list(user_rows[0]))
     write_csv(os.path.join(args.out, "entra_roles.csv"),
               sorted(role_rows, key=lambda r: (r["role"], r["assignment"], r["principal"])),
               ["principal", "type", "role", "assignment", "scope"])
-    print(f"{len(user_rows)} users, {len(role_rows)} role assignments")
+    write_csv(os.path.join(args.out, "conditional_access.csv"), ca,
+              ["policy", "state", "include", "exclude", "client_apps", "grant"])
+    write_csv(os.path.join(args.out, "oauth_consents.csv"), sorted(consents, key=lambda c: (c["app"], c["resource"], c["user"])),
+              ["app", "publisher", "resource", "consent", "user", "scopes"])
+    write_csv(os.path.join(args.out, "consent_settings.csv"), consent_settings, ["setting", "value"])
+    print(f"{len(user_rows)} users, {len(role_rows)} role assignments, {len(ca)} CA policies, {len(consents)} app consents")
 
 
 if __name__ == "__main__":
