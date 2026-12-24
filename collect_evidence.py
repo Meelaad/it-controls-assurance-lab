@@ -21,10 +21,11 @@ def gh(path):
     return json.loads(r.stdout)
 
 
-def all_commits(repo):
+def all_commits(repo, since=None, until=None):
+    period = (f"&since={since}T00:00:00Z" if since else "") + (f"&until={until}T23:59:59Z" if until else "")
     out, page = [], 1
     while True:
-        batch = gh(f"repos/{OWNER}/{repo}/commits?per_page=100&page={page}")
+        batch = gh(f"repos/{OWNER}/{repo}/commits?per_page=100&page={page}{period}")
         if not batch:
             return out
         out += batch
@@ -34,12 +35,14 @@ def all_commits(repo):
 def repo_settings(repo):
     info = gh(f"repos/{OWNER}/{repo}")
     sec = info.get("security_and_analysis") or {}
-    protection = gh(f"repos/{OWNER}/{repo}/branches/{info['default_branch']}/protection")
+    protection = gh(f"repos/{OWNER}/{repo}/branches/{info['default_branch']}/protection") or {}
+    reviews = protection.get("required_pull_request_reviews") or {}
     workflows = gh(f"repos/{OWNER}/{repo}/actions/workflows")
     return {
         "repo": repo,
         "visibility": info["visibility"],
         "branch_protection": "yes" if protection else "no",
+        "required_reviews": reviews.get("required_approving_review_count", 0),
         "secret_scanning": sec.get("secret_scanning", {}).get("status", "unknown"),
         "push_protection": sec.get("secret_scanning_push_protection", {}).get("status", "unknown"),
         "dependabot_updates": sec.get("dependabot_security_updates", {}).get("status", "unknown"),
@@ -47,8 +50,8 @@ def repo_settings(repo):
     }
 
 
-def change_sample(repo):
-    commits = all_commits(repo)
+def change_sample(repo, since=None, until=None):
+    commits = all_commits(repo, since, until)
     rng = random.Random(SEED)
     picked = rng.sample(commits, min(SAMPLE_SIZE, len(commits)))
     rows = []
@@ -81,6 +84,8 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--out", default="evidence")
     p.add_argument("--settings-only", action="store_true", help="skip the commit sample, for the retest")
+    p.add_argument("--since", help="first day of the audit period, YYYY-MM-DD")
+    p.add_argument("--until", help="last day of the audit period, YYYY-MM-DD")
     args = p.parse_args()
     os.makedirs(args.out, exist_ok=True)
 
@@ -88,9 +93,10 @@ if __name__ == "__main__":
     for repo in REPOS:
         settings.append(repo_settings(repo))
         if not args.settings_only:
-            total, rows = change_sample(repo)
+            total, rows = change_sample(repo, args.since, args.until)
             samples += rows
-            print(f"{repo}: {total} commits on the default branch, sampled {len(rows)}")
+            window = f" ({args.since or '..'} to {args.until or '..'})" if args.since or args.until else ""
+            print(f"{repo}: {total} commits on the default branch{window}, sampled {len(rows)}")
     write_csv(os.path.join(args.out, "repo_settings.csv"), settings)
     if samples:
         write_csv(os.path.join(args.out, "change_samples.csv"), samples)
