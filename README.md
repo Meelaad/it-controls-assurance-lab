@@ -38,7 +38,9 @@ python collect_evidence.py --out evidence/retest --settings-only
 python build_workpaper.py
 ```
 
-Both scripts are dry runs until you pass --apply, and they check what's already in place before making a change.
+Both scripts are dry runs until you pass --apply, and they check what's already in place before making a change. With --break-glass (or BREAK_GLASS_UPN set), conditional_access.py leaves that account out of CA01 and CA02.
+
+collect_evidence.py takes --since and --until (YYYY-MM-DD) to keep the commit sample inside the audit period.
 
 Tests (no tenant needed):
 
@@ -99,9 +101,9 @@ C-05 as a swimlane in Visio ([diagrams/c05-remediation.vsdx](diagrams/c05-remedi
 ## Design notes
 The tenant started on Entra ID Free, which is what the testing ran on. PIM, Conditional Access and Access Reviews need P1/P2, so I turned on the Entra ID P2 trial for the fixes. That's why the before evidence has no MFA or sign-in columns and the retest evidence does.
 
-I used the az CLI instead of an app registration with a client secret. There's no secret to store, and the evidence is pulled as whoever is doing the testing. The downside is the CLI's token can't write PIM or access reviews, so those were set up in the portal.
+I used the az CLI instead of an app registration with a client secret. There's no secret to store, and the evidence is pulled as whoever is doing the testing. The downside is the CLI's token can't write PIM or access reviews, so those were set up in the portal. It also lacks RoleEligibilitySchedule.Read.Directory, so entra_evidence.py can't read PIM eligible assignments and prints a warning instead.
 
-Small populations were tested in full (2 leavers, 3 role holders, 11 P1 tickets). Only the commit history was big enough to sample, so collect_evidence.py picks 10 commits per repo with a fixed seed and anyone can rerun it and get the same 40.
+Small populations were tested in full (2 leavers, 3 role holders, 11 P1 tickets). Only the commit history was big enough to sample, so collect_evidence.py picks 10 commits per repo with a fixed seed, and rerunning it with --until 2026-11-17 gets the same 40.
 
 My repos have one maintainer, so C-07 was always going to fail. I recorded what's actually there.
 
@@ -111,5 +113,5 @@ The work paper is built from the CSVs so the spreadsheet can't drift from the ev
 - The MFA registration report (userRegistrationDetails) still came back empty three days into the P2 trial, so mfa_registered is n/a in the retest too. CA01 and CA02 enforce MFA, but the evidence doesn't show who has a method registered. Reading each user's authentication methods would, but the CLI's token isn't allowed to.
 - The staff accounts have never signed in, so last_sign_in is "never" for all of them and an inactivity check would flag everyone. It only becomes useful in a tenant with real sign-ins.
 - graph.py calls the CLI's bundled python on Windows because az.cmd breaks URLs with & in them. A change to how the CLI is installed would break this.
-- Access review decisions only apply when the review closes, so rpatel and eclarke stayed in their groups for three days after they were denied. Removing a leaver's groups at the same time as disabling the account would close that gap.
+- Access review decisions only apply when the review closes, so rpatel and eclarke stayed in their groups for three days after they were denied. remediate_tenant.py now also removes the leaver's groups and revokes their sessions when it disables the account.
 - Nothing checks the ServiceNow records against the CSVs, so an edit to findings.csv has to be copied to ServiceNow by hand.
