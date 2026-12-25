@@ -1,6 +1,6 @@
 # it-controls-assurance-lab
 
-I built this to practise how a second line IT risk team tests controls from start to finish. Using a simulated company (Northwind) and my other lab projects, I picked 10 information risk controls, mapped them to NIST CSF 2.0, ISO 27001:2022 and OSFI B-13, and ran each one through a walkthrough, a test of design and a test of operating effectiveness on real evidence. Failed controls became findings with a root cause, owner and due date. I fixed the high risk ones and retested.
+I built this to practise how a second line IT risk team tests controls from start to finish. Using a simulated company (Northwind) and my other lab projects, I picked 10 information risk controls (12 after the December follow-up), mapped them to NIST CSF 2.0, ISO 27001:2022 and OSFI B-13, and ran each one through a walkthrough, a test of design and a test of operating effectiveness on real evidence. Failed controls became findings with a root cause, owner and due date.
 
 The testing is in [reports/workpaper.xlsx](reports/workpaper.xlsx) and the write up is [reports/findings-report.pdf](reports/findings-report.pdf). I also loaded the engagement (ENG0020002), the control tests and the issues into a ServiceNow developer instance using Policy and Compliance Management and Audit Management.
 
@@ -11,7 +11,7 @@ The evidence comes from systems I actually run:
 - The VULN project in Jira from cve-triage for the P1 remediation SLA. [cve-triage](https://github.com/Meelaad/cve-triage) now also has the operating side of C-05 and C-06: a Greenbone lab, a check of the inventory against nmap sweeps and scan reports, and weekly SLA metrics.
 - The Salesforce SoD lab from access-governance-lab.
 
-control_matrix.csv has the 10 controls with the risk, owner, frequency, evidence and framework mapping. test_results.csv has the walkthrough, design test and operating test for each control, findings.csv has the 7 findings and retest.csv tracks the fixes.
+control_matrix.csv has the 12 controls with the risk, owner, frequency, evidence and framework mapping. test_results.csv has the walkthrough, design test and operating test for each control, findings.csv has the 9 findings and retest.csv tracks the fixes.
 
 ## Running it
 The Entra scripts call Microsoft Graph through `az rest`, using the `az login` session, so there's no client secret anywhere.
@@ -35,6 +35,14 @@ python remediate_tenant.py --apply
 python conditional_access.py --apply
 python entra_evidence.py --out evidence/retest
 python collect_evidence.py --out evidence/retest --settings-only
+python build_workpaper.py
+```
+
+The December follow-up:
+
+```
+python entra_evidence.py --out evidence/followup-2026-12
+python collect_evidence.py --out evidence/followup-2026-12 --settings-only
 python build_workpaper.py
 ```
 
@@ -78,7 +86,7 @@ $ python entra_evidence.py --out evidence/retest
 - F-06 Low: only cve-triage runs CI security checks and Dependabot security updates were off on all four repos.
 - F-07 Low: there's no record that the Splunk alerts are reviewed.
 
-What was fixed is in retest.csv. F-01 and F-02 are closed: rpatel and tempadmin are disabled, jwalsh has no standing role and gets Helpdesk Administrator as an eligible role in PIM (4 hours max, MFA, a reason and a ticket to activate), and three Conditional Access policies require MFA and block legacy sign-in. F-03 is fixed with a quarterly Entra access review where the reviewer is the Access Governance Lead, not the person's own manager. Its first run denied both leavers, and their group memberships came off when it closed on Nov 20. F-04 and F-06 are partly fixed. Turning on Dependabot also added GitHub's Dependency Graph workflow to cve-triage, the only repo with a requirements.txt, which is why its workflow count went from 1 to 2.
+What was fixed is in retest.csv. For F-01 and F-02, rpatel and tempadmin are disabled, jwalsh has no standing role and gets Helpdesk Administrator as an eligible role in PIM (4 hours max, MFA, a reason and a ticket to activate), and three Conditional Access policies require MFA and block legacy sign-in. F-03 got a quarterly Entra access review where the reviewer is the Access Governance Lead, not the person's own manager. Its first run denied both leavers, and their group memberships came off when it closed on Nov 20. F-04 and F-06 are partly fixed. Turning on Dependabot also added GitHub's Dependency Graph workflow to cve-triage, the only repo with a requirements.txt, which is why its workflow count went from 1 to 2.
 
 tempadmin before the fix, a Global Administrator with no MFA method:
 
@@ -98,7 +106,22 @@ C-05 as a swimlane in Visio ([diagrams/c05-remediation.vsdx](diagrams/c05-remedi
 
 ![C-05 remediation swimlane](diagrams/c05-remediation.png)
 
+## December follow-up
+I went back in December with two new controls and a second look at the first round.
+
+- C-11 (restricted data in exports) and C-12 (third-party app consent and AI features) both failed design and operating testing. F-08 High: srivera in the Salesforce lab can read vendor bank accounts, classified Restricted, and export them, because Export Reports comes from a standard profile. F-09 Medium: any Entra user can register apps and consent to apps themselves, and two Salesforce admin accounts had AI permission sets nobody approved. The AI sets are gone, the consent settings aren't changed yet.
+- F-01 and F-02 are partially remediated instead of closed. The accounts are fixed, but parts of the root cause aren't (the leaver ticket SLA, the weekly HR check, the monthly role review, a break-glass account), and they're past the Nov 24 due date, like F-04. F-07 is remediated, pending sustainability: splunk-detections has a review log now, but only as a backtest of October 22, so the daily review still has to run for a while before it counts.
+- F-03 is reopened. The Q4 review fixed the timing and the leavers, but the Access Governance Lead reviewed every group without knowing what the Finance staff actually do, and Global Administrator wasn't in it. The Q1 review will have managers review their own staff, someone above them review the managers, and a separate review for admin roles.
+- I re-rated C-03 and C-04 ineffective on design. In November I passed their design and only failed them on operation, but a leaver process with no ticket SLA or HR check, and an admin MFA rule that nothing enforced, are design gaps.
+- F-04: VULN-1 and VULN-2 have no host either. They were fixed in time so the result doesn't change, but a ticket without a host can't be traced to a scan, so the host field is now part of the fix. I didn't re-pull Jira for the follow-up. F-04 is partially remediated too, the overdue report still doesn't exist.
+- access-governance-lab now has SOD-07 for admins who can bypass the payment approval. It flags both Salesforce admins as High, and that risk is accepted until Mar 31, 2027.
+- Branch protection (F-05) is still off and went past its Dec 15 due date. CI on the other three repos (F-06) is still missing.
+
+The evidence is in evidence/followup-2026-12, and the Salesforce side of C-11 and C-12 is in access-governance-lab's reports/second-run, with the after-fix run next to it.
+
 ## Design notes
+Because this is a solo lab, I did both sides: I built the fixes as the first line and retested them as the second line. Only hr_leavers.csv and evidence/access_review_q3.csv are made up. The rest comes from the lab tenant, the Salesforce org, Jira, GitHub and Splunk.
+
 The tenant started on Entra ID Free, which is what the testing ran on. PIM, Conditional Access and Access Reviews need P1/P2, so I turned on the Entra ID P2 trial for the fixes. That's why the before evidence has no MFA or sign-in columns and the retest evidence does.
 
 I used the az CLI instead of an app registration with a client secret. There's no secret to store, and the evidence is pulled as whoever is doing the testing. The downside is the CLI's token can't write PIM or access reviews, so those were set up in the portal. It also lacks RoleEligibilitySchedule.Read.Directory, so entra_evidence.py can't read PIM eligible assignments and prints a warning instead.
@@ -110,8 +133,9 @@ My repos have one maintainer, so C-07 was always going to fail. I recorded what'
 The work paper is built from the CSVs so the spreadsheet can't drift from the evidence.
 
 ## Rough edges
-- The MFA registration report (userRegistrationDetails) still came back empty three days into the P2 trial, so mfa_registered is n/a in the retest too. CA01 and CA02 enforce MFA, but the evidence doesn't show who has a method registered. Reading each user's authentication methods would, but the CLI's token isn't allowed to.
+- The MFA registration report (userRegistrationDetails) was still empty three days into the P2 trial, so mfa_registered is n/a in the retest. By December it had data: labadmin has MFA and the four enabled staff accounts don't, because they've never signed in. CA02 would make them register on their first sign-in.
 - The staff accounts have never signed in, so last_sign_in is "never" for all of them and an inactivity check would flag everyone. It only becomes useful in a tenant with real sign-ins.
+- The ServiceNow developer instance was reclaimed for inactivity after the November run, so ENG0020002 only has the first 10 controls and 7 findings. The December changes are only in the CSVs, the work paper and the report.
 - graph.py calls the CLI's bundled python on Windows because az.cmd breaks URLs with & in them. A change to how the CLI is installed would break this.
 - Access review decisions only apply when the review closes, so rpatel and eclarke stayed in their groups for three days after they were denied. remediate_tenant.py now also removes the leaver's groups and revokes their sessions when it disables the account.
 - Nothing checks the ServiceNow records against the CSVs, so an edit to findings.csv has to be copied to ServiceNow by hand.
