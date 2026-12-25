@@ -62,6 +62,7 @@ def summary(wb):
     ws["A1"].font = Font(bold=True, size=14)
     ws.append(["Period tested", "2026-08-01 to 2026-11-15"])
     ws.append(["Testing done", "2026-11-17"])
+    ws.append(["Follow-up testing", "2026-12-24 (C-11, C-12 and the retests)"])
     ws.append([])
     ws.append(["Result", "Design", "Operating"])
     for result in ("Effective", "Ineffective", "Not tested"):
@@ -72,7 +73,7 @@ def summary(wb):
     ws.append(["Findings by severity", "Count"])
     for sev in ("High", "Medium", "Low"):
         ws.append([sev, sum(f["severity"] == sev for f in findings)])
-    for row in (5, 10):
+    for row in (6, 11):
         for cell in ws[row]:
             cell.font = Font(bold=True)
     ws.column_dimensions["A"].width = 28
