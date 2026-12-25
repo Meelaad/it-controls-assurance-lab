@@ -119,6 +119,12 @@ I went back in December with two new controls and a second look at the first rou
 
 The evidence is in evidence/followup-2026-12, and the Salesforce side of C-11 and C-12 is in access-governance-lab's reports/second-run, with the after-fix run next to it.
 
+## Executive readout
+[reports/northwind-executive-readout.pdf](reports/northwind-executive-readout.pdf) is a 6-slide PowerPoint deck for leadership: the key messages, a risk indicator scorecard across all five of my labs, the three business exposures in plain language, a licensing business case and a 2027 roadmap. [reports/roadmap_cost_model.xlsx](reports/roadmap_cost_model.xlsx) has the numbers behind it. The business case compares three ways to close the identity and data gaps for a 50-person Northwind, using Microsoft Canada's list prices for Entra ID P1 and P2, and the roadmap is a work breakdown with first and second line owners, dependencies, effort and a Gantt chart. The headcount and the hours are my assumptions, and they're the yellow input cells in the workbook.
+
+![business case slide](screenshots/readout-business-case.png)
+![2027 roadmap slide](screenshots/readout-roadmap.png)
+
 ## Design notes
 Because this is a solo lab, I did both sides: I built the fixes as the first line and retested them as the second line. Only hr_leavers.csv and evidence/access_review_q3.csv are made up. The rest comes from the lab tenant, the Salesforce org, Jira, GitHub and Splunk.
 
