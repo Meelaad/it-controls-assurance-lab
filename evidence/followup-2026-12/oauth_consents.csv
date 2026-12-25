@@ -1,0 +1,8 @@
+app,publisher,resource,consent,user,scopes
+SharePoint Online Web Client Extensibility,,Dataverse,"admin, all users",,user_impersonation
+SharePoint Online Web Client Extensibility,,Microsoft Forms,"admin, all users",,Forms.ReadWrite
+SharePoint Online Web Client Extensibility,,Microsoft Graph,"admin, all users",,AppCatalog.Read.All AppCatalog.Submit Calendars.Read Channel.Create Channel.ReadBasic.All ChatMember.Read EduAssignments.ReadBasic EduRoster.ReadBasic FileStorageContainer.Selected Files.Read Files.Read.All Files.ReadWrite.All Group-Conversation.ReadWrite.All Group-Conversation.ReadWrite.All Group.Read.All GroupMember.Read.All InformationProtectionPolicy.Read People.Read People.Read.All Presence.Read.All PrintJob.Create PrintJob.ReadBasic PrinterShare.ReadBasic.All SensitivityLabel.Read Sites.Read.All Tasks.ReadWrite Team.ReadBasic.All TeamsAppInstallation.ReadWriteForTeam TeamsAppInstallation.ReadWriteSelfForTeam TeamsTab.Create User.Read User.ReadBasic.All
+SharePoint Online Web Client Extensibility,,Office 365 Exchange Online,"admin, all users",,Calendars.Read User.Read User.ReadBasic.All
+SharePoint Online Web Client Extensibility,,Office 365 SharePoint Online,"admin, all users",,AllProfiles.Manage Files.ReadWrite.All M365BillingPlatform.Read.All Sites.FullControl.All Sites.ReadWrite.All TermStore.ReadWrite.All
+SharePoint Online Web Client Extensibility,,Power BI Service,"admin, all users",,App.Read.All Dashboard.Read.All Dataset.Read.All Fabric.Embed Item.Read.All MLModel.Execute.All Report.Read.All UserState.ReadWrite.All Workspace.Read.All
+SharePoint Online Web Client Extensibility,,PowerApps Service,"admin, all users",,user_impersonation

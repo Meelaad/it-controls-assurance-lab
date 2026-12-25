@@ -1,0 +1,3 @@
+setting,value
+user consent policies,ManagePermissionGrantsForSelf.microsoft-user-default-recommended|ManagePermissionGrantsForSelf.microsoft-user-default-allow-consent-apps|ManagePermissionGrantsForOwnedResource.microsoft-dynamically-managed-permissions-for-team|ManagePermissionGrantsForOwnedResource.microsoft-dynamically-managed-permissions-for-chat
+users can register apps,yes

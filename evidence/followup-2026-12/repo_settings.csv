@@ -1,0 +1,5 @@
+repo,visibility,branch_protection,required_reviews,secret_scanning,push_protection,dependabot_updates,workflows
+cve-triage,public,no,0,enabled,enabled,enabled,2
+access-governance-lab,public,no,0,enabled,enabled,enabled,0
+splunk-detections,public,no,0,enabled,enabled,enabled,0
+traffic-analysis,public,no,0,enabled,enabled,enabled,0

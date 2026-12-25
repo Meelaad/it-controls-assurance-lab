@@ -1,0 +1,9 @@
+user,name,department,job_title,enabled,mfa_registered,last_sign_in,groups,roles,eligible_roles
+akhan,Aisha Khan,Finance,AP Clerk,yes,no,never,AP-Clerks,,n/a
+dmoreau,Daniel Moreau,Finance,AP Manager,yes,no,never,AP-Managers,,n/a
+eclarke,Emma Clarke,Finance,Financial Analyst,no,n/a,never,,,n/a
+jwalsh,Jordan Walsh,IT,IT Support Analyst,yes,no,never,IT-Support,,n/a
+labadmin,Lab Admin,,,yes,yes,2026-12-12,,Global Administrator,n/a
+pshah,Priya Shah,Finance,Financial Analyst,yes,no,never,Finance-Analysts,,n/a
+rpatel,Ryan Patel,Finance,AP Clerk,no,n/a,never,,,n/a
+tempadmin,Temp Admin,IT,,no,n/a,never,,,n/a
