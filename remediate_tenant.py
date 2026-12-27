@@ -1,13 +1,15 @@
 import argparse
 import os
+import secrets
 
 import graph
 
 DOMAIN = os.environ.get("LAB_DOMAIN")
+GLOBAL_ADMIN = "62e90394-69f5-4237-9190-012177145e10"
 USER_ADMIN = "fe930be7-5e62-47db-91af-98c3a49a38b1"
 HELPDESK_ADMIN = "729827e3-9c14-49f7-bb1b-9608f156bbb8"
 
-# F-01 and F-02. F-03 is a process change, nothing to do in the tenant for it
+# F-01, F-02 and F-09. F-03 is a process change, nothing to do in the tenant for it
 
 
 def user(alias):
@@ -25,6 +27,8 @@ def assignments(user_id, role_id):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--apply", action="store_true", help="make the changes, otherwise just print them")
+    p.add_argument("--break-glass", default=os.environ.get("BREAK_GLASS_UPN"),
+                   help="UPN of the emergency account, defaults to BREAK_GLASS_UPN")
     args = p.parse_args()
     if not DOMAIN:
         raise SystemExit("set LAB_DOMAIN to the tenant's onmicrosoft.com domain first")
@@ -51,7 +55,7 @@ def main():
         print("disable tempadmin")
         if args.apply:
             graph.patch(f"/users/{temp['id']}", {"accountEnabled": False})
-    for a in assignments(temp["id"], "62e90394-69f5-4237-9190-012177145e10"):
+    for a in assignments(temp["id"], GLOBAL_ADMIN):
         print("remove Global Administrator from tempadmin")
         if args.apply:
             graph.call("delete", f"/roleManagement/directory/roleAssignments/{a['id']}")
@@ -64,6 +68,36 @@ def main():
             print(f"remove standing {name} from jwalsh")
             if args.apply:
                 graph.call("delete", f"/roleManagement/directory/roleAssignments/{a['id']}")
+
+    # F-02: the first password isn't printed, set the real one and a FIDO2 key in the portal
+    if args.break_glass:
+        bg = graph.get(f"/users/{args.break_glass}?$select=id")
+        if not bg:
+            print("create", args.break_glass)
+            if args.apply:
+                bg = graph.post("/users", {
+                    "accountEnabled": True, "displayName": "Emergency Access",
+                    "mailNickname": args.break_glass.split("@")[0], "userPrincipalName": args.break_glass,
+                    "passwordProfile": {"password": secrets.token_urlsafe(32), "forceChangePasswordNextSignIn": False},
+                    "passwordPolicies": "DisablePasswordExpiration",
+                })
+        if not bg or not assignments(bg["id"], GLOBAL_ADMIN):
+            print("give", args.break_glass, "Global Administrator")
+            if args.apply:
+                graph.post("/roleManagement/directory/roleAssignments",
+                           {"principalId": bg["id"], "roleDefinitionId": GLOBAL_ADMIN, "directoryScopeId": "/"})
+    else:
+        print("BREAK_GLASS_UPN not set, no break-glass account")
+
+    # F-09: the admin consent workflow is set in the portal, the CLI token can't write it
+    perms = graph.get("/policies/authorizationPolicy")["defaultUserRolePermissions"]
+    grants = [g for g in perms["permissionGrantPoliciesAssigned"] if not g.startswith("ManagePermissionGrantsForSelf.")]
+    if grants != perms["permissionGrantPoliciesAssigned"] or perms["allowedToCreateApps"]:
+        print("turn off user consent and app registration")
+        if args.apply:
+            graph.patch("/policies/authorizationPolicy",
+                        {"defaultUserRolePermissions": {"permissionGrantPoliciesAssigned": grants,
+                                                        "allowedToCreateApps": False}})
 
 
 if __name__ == "__main__":
