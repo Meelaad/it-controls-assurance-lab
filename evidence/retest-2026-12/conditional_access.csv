@@ -1,0 +1,4 @@
+policy,state,include,exclude,client_apps,grant
+CA01 Require MFA for admin roles,enabled,Global Administrator|Privileged Role Administrator|Security Administrator|User Administrator|Helpdesk Administrator|Conditional Access Administrator|Authentication Administrator|Application Administrator,emergency01,all,mfa
+CA02 Require MFA for all users,enabled,All,emergency01,all,mfa
+CA03 Block legacy authentication,enabled,All,,exchangeActiveSync|other,block

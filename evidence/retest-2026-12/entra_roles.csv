@@ -1,0 +1,4 @@
+principal,type,role,assignment,scope
+Microsoft.Azure.SyncFabric,servicePrincipal,Directory Readers,active,/
+emergency01,user,Global Administrator,active,/
+labadmin,user,Global Administrator,active,/
